@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="theme-color" content="#121212" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Velos" />
+<meta name="description" content="Cyber-athletic training tracker for running, gym, and swimming." />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>Velos</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+  /* ── TOKENS ───────────────────────────────────────────── */
+  :root {
+    --bg:        #121212;
+    --bg2:       #1c1c1e;
+    --bg3:       #2a2a2d;
+    --lime:      #CCFF00;
+    --blue:      #00BFFF;
+    --orange:    #FF5E1A;
+    --mint:      #39FF7A;
+    --red:       #FF3B30;
+    --text:      #F0F0F0;
+    --muted:     #888;
+    --border:    #333;
+    --radius:    16px;
+    --sidebar-w: 220px;
+    --font-head: 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-head); overflow: hidden; }
+  button { cursor: pointer; border: none; outline: none; background: none; color: inherit; font-family: inherit; }
+
+  /* ══════════════════════════════════════════════════════
+     MOBILE LAYOUT (default)
+  ══════════════════════════════════════════════════════ */
+  #app { display: flex; flex-direction: column; height: 100vh; position: relative; background: var(--bg); }
+  .screen { display: none; flex: 1; overflow-y: auto; padding: 0 0 80px; }
+  .screen.active { display: block; }
+  .screen::-webkit-scrollbar { width: 4px; }
+  .screen::-webkit-scrollbar-track { background: var(--bg); }
+  .screen::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 4px; }
+
+  /* ── SIDEBAR (hidden on mobile) ───────────────────────── */
+  .sidebar { display: none; }
+
+  /* ── BOTTOM NAV ───────────────────────────────────────── */
+  nav { display: flex; background: var(--bg2); border-top: 1px solid var(--border); height: 68px; flex-shrink: 0; }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); transition: color .2s; position: relative; }
+  nav button.active { color: var(--lime); }
+  nav button i { width: 22px; height: 22px; }
+  .start-pill { background: var(--lime); color: #000; border-radius: 999px; padding: 8px 18px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+
+  /* ── HEADER ───────────────────────────────────────────── */
+  .hdr { padding: 52px 20px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .hdr h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+  .hdr .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, var(--lime), var(--mint)); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #000; font-size: 15px; flex-shrink: 0; }
+
+  /* ── CARDS ────────────────────────────────────────────── */
+  .card { background: var(--bg2); border-radius: var(--radius); padding: 18px; margin: 0 16px 12px; border: 1px solid var(--border); }
+  .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 14px; }
+
+  /* ── RINGS ────────────────────────────────────────────── */
+  .rings-wrap { display: flex; align-items: center; gap: 20px; }
+  .rings-svg-wrap { position: relative; width: 140px; height: 140px; flex-shrink: 0; }
+  .rings-svg-wrap svg { position: absolute; top: 0; left: 0; }
+  .rings-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  .rings-center .big { font-size: 22px; font-weight: 800; font-family: var(--font-mono); color: var(--lime); }
+  .rings-center .lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .rings-legend { display: flex; flex-direction: column; gap: 10px; }
+  .ring-item { display: flex; align-items: center; gap: 8px; }
+  .ring-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .ring-info .name { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .ring-info .val { font-size: 16px; font-weight: 700; font-family: var(--font-mono); }
+  .ring-info .goal { font-size: 10px; color: var(--muted); }
+
+  /* ── QUICK START ──────────────────────────────────────── */
+  .qs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .qs-btn { background: var(--bg3); border-radius: 12px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; transition: background .15s, transform .1s; border: 1px solid var(--border); }
+  .qs-btn:hover { background: #333; }
+  .qs-btn:active { transform: scale(.96); }
+  .qs-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .qs-icon.run  { background: rgba(57,255,122,.15); color: var(--mint); }
+  .qs-icon.gym  { background: rgba(255,94,26,.15);  color: var(--orange); }
+  .qs-icon.swim { background: rgba(0,191,255,.15);  color: var(--blue); }
+  .qs-icon.bike { background: rgba(204,255,0,.15);  color: var(--lime); }
+  .qs-icon.yoga { background: rgba(180,120,255,.15);color: #b478ff; }
+  .qs-icon.hike { background: rgba(255,200,50,.15); color: #ffc832; }
+
+  /* ── COACHING TIP ─────────────────────────────────────── */
+  .tip-card { background: linear-gradient(135deg, rgba(204,255,0,.1), rgba(57,255,122,.06)); border-color: rgba(204,255,0,.2); }
+  .tip-label { font-size: 10px; font-weight: 700; color: var(--lime); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .tip-text { font-size: 14px; line-height: 1.5; color: var(--text); }
+
+  /* ── ACTIVITY HUB TABS ────────────────────────────────── */
+  .tab-bar { display: flex; background: var(--bg3); border-radius: 12px; padding: 4px; margin: 12px 16px; gap: 4px; }
+  .tab-btn { flex: 1; padding: 8px 4px; border-radius: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); transition: all .2s; }
+  .tab-btn.active { background: var(--bg2); color: var(--text); }
+  .tab-btn.run-tab.active  { color: var(--mint); }
+  .tab-btn.gym-tab.active  { color: var(--orange); }
+  .tab-btn.swim-tab.active { color: var(--blue); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── MAP ──────────────────────────────────────────────── */
+  .map-mock { margin: 0 16px 12px; border-radius: var(--radius); overflow: hidden; position: relative; height: 220px; background: #0e1a0e; border: 1px solid var(--border); }
+  .map-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(57,255,122,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(57,255,122,.06) 1px, transparent 1px); background-size: 30px 30px; }
+  .map-path { position: absolute; inset: 0; }
+  .map-dot { position: absolute; width: 14px; height: 14px; background: var(--mint); border-radius: 50%; box-shadow: 0 0 12px var(--mint); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:.6} }
+  .map-label { position: absolute; top: 10px; left: 10px; font-size: 10px; color: var(--mint); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* ── LIVE METRICS ─────────────────────────────────────── */
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 16px 12px; }
+  .metric-box { background: var(--bg2); border-radius: 12px; padding: 14px 10px; text-align: center; border: 1px solid var(--border); }
+  .metric-box .val { font-size: 24px; font-weight: 800; font-family: var(--font-mono); }
+  .metric-box .unit { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+  .metric-box.pace .val { color: var(--mint); }
+  .metric-box.dist .val { color: var(--lime); }
+  .metric-box.hr   .val { color: var(--red); }
+
+  /* ── WORKOUT CONTROLS ─────────────────────────────────── */
+  .controls { display: flex; gap: 12px; margin: 0 16px 12px; align-items: center; }
+  .btn-start { flex: 1; background: var(--lime); color: #000; border-radius: 14px; padding: 16px; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; transition: transform .1s, opacity .1s; }
+  .btn-start:active { transform: scale(.97); }
+  .btn-start.stop  { background: var(--red); color: #fff; }
+  .btn-start.pause { background: var(--bg3); color: var(--text); }
+  .btn-icon { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; align-items: center; justify-content: center; }
+
+  /* ── GYM EXERCISES ────────────────────────────────────── */
+  .exercise-list { margin: 0 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ex-card { background: var(--bg2); border-radius: 14px; padding: 14px; border: 1px solid var(--border); }
+  .ex-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .ex-name { font-size: 14px; font-weight: 700; }
+  .ex-muscle { font-size: 10px; color: var(--orange); text-transform: uppercase; letter-spacing: 0.06em; }
+  .sets-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .set-pill { background: var(--bg3); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: var(--font-mono); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; }
+  .set-pill .s-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+  .set-pill.done { border-color: var(--orange); color: var(--orange); }
+  .add-set-btn { background: rgba(255,94,26,.12); color: var(--orange); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; border: 1px dashed rgba(255,94,26,.3); }
+
+  /* ── REST TIMER ───────────────────────────────────────── */
+  .rest-timer { margin: 0 16px 12px; background: linear-gradient(135deg, rgba(255,94,26,.12), rgba(255,94,26,.04)); border: 1px solid rgba(255,94,26,.2); border-radius: var(--radius); padding: 16px; display: flex; align-items: center; gap: 16px; }
+  .rest-circle { width: 60px; height: 60px; flex-shrink: 0; }
+  .rest-info .title { font-size: 11px; color: var(--orange); font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
+  .rest-info .countdown { font-size: 30px; font-weight: 800; font-family: var(--font-mono); color: var(--orange); }
+  .rest-info .sub { font-size: 11px; color: var(--muted); }
+
+  /* ── POOL ─────────────────────────────────────────────── */
+  .pool-counter { margin: 0 16px 12px; background: linear-gradient(135deg, rgba(0,191,255,.1), rgba(0,100,180,.05)); border: 1px solid rgba(0,191,255,.2); border-radius: var(--radius); padding: 24px; text-align: center; }
+  .lap-num { font-size: 80px; font-weight: 900; font-family: var(--font-mono); color: var(--blue); line-height: 1; }
+  .lap-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 4px; }
+  .lap-btn { width: 100%; background: var(--blue); color: #000; border-radius: 14px; padding: 16px; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 20px; transition: transform .1s; }
+  .lap-btn:active { transform: scale(.97); }
+  .stroke-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 16px 12px; }
+  .stroke-btn { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); transition: all .2s; }
+  .stroke-btn.active { background: rgba(0,191,255,.12); border-color: var(--blue); color: var(--blue); }
+
+  /* ── STATS ────────────────────────────────────────────── */
+  .period-toggle { display: flex; background: var(--bg3); border-radius: 10px; padding: 3px; margin: 0 16px 12px; }
+  .period-btn { flex: 1; padding: 7px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--muted); transition: all .2s; }
+  .period-btn.active { background: var(--bg2); color: var(--text); }
+  .chart-card { margin: 0 16px 12px; background: var(--bg2); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); }
+  .chart-card canvas { max-height: 200px; }
+  .heatmap-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .hm-cell { aspect-ratio: 1; border-radius: 3px; background: var(--bg3); transition: background .2s; }
+  .hm-cell.l1 { background: rgba(57,255,122,.2); }
+  .hm-cell.l2 { background: rgba(57,255,122,.4); }
+  .hm-cell.l3 { background: rgba(57,255,122,.65); }
+  .hm-cell.l4 { background: rgba(57,255,122,.9); }
+  .pr-list { display: flex; flex-direction: column; gap: 8px; }
+  .pr-row { display: flex; align-items: center; gap: 12px; background: var(--bg3); border-radius: 10px; padding: 12px; }
+  .pr-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px; }
+  .pr-text .name { font-size: 13px; font-weight: 700; }
+  .pr-text .date { font-size: 10px; color: var(--muted); }
+  .pr-val { margin-left: auto; font-size: 18px; font-weight: 800; font-family: var(--font-mono); }
+
+  /* ── STATS SUMMARY ────────────────────────────────────── */
+  .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 0 16px 12px; }
+  .stat-box { background: var(--bg2); border-radius: 12px; padding: 16px; border: 1px solid var(--border); }
+  .stat-box .s-val { font-size: 28px; font-weight: 800; font-family: var(--font-mono); }
+  .stat-box .s-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+  .stat-box .s-delta { font-size: 11px; font-weight: 700; margin-top: 6px; }
+  .stat-box .s-delta.up { color: var(--mint); }
+  .stat-box .s-delta.dn { color: var(--red); }
+
+  /* ── PROFILE ──────────────────────────────────────────── */
+  .profile-hero { margin: 0 16px 12px; background: var(--bg2); border-radius: var(--radius); padding: 24px; border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .profile-avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--lime), var(--mint)); display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: #000; margin-bottom: 12px; box-shadow: 0 0 24px rgba(204,255,0,.3); }
+  .profile-name  { font-size: 20px; font-weight: 800; }
+  .profile-level { font-size: 12px; color: var(--lime); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+  .xp-bar  { width: 100%; background: var(--bg3); border-radius: 999px; height: 6px; margin-top: 14px; overflow: hidden; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, var(--lime), var(--mint)); border-radius: 999px; transition: width .6s ease; }
+  .xp-label { font-size: 10px; color: var(--muted); margin-top: 6px; }
+  .badges-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .badge { background: var(--bg3); border-radius: 12px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid var(--border); transition: border-color .2s; }
+  .badge.earned { border-color: rgba(204,255,0,.3); }
+  .badge-icon { font-size: 28px; }
+  .badge-name { font-size: 10px; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .badge.earned .badge-name { color: var(--lime); }
+
+  /* ── MODAL / INPUT ────────────────────────────────────── */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: flex-end; justify-content: center; z-index: 100; backdrop-filter: blur(4px); }
+  .overlay.open { display: flex; }
+  .sheet { background: var(--bg2); border-radius: 20px 20px 0 0; padding: 24px 20px 32px; width: 100%; max-width: 480px; border-top: 1px solid var(--border); animation: slideUp .25s ease; }
+  @keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+  .sheet h3 { font-size: 18px; font-weight: 800; margin-bottom: 16px; }
+  .input-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .inp { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 18px; font-weight: 700; font-family: var(--font-mono); color: var(--text); text-align: center; }
+  .inp:focus { outline: none; border-color: var(--orange); }
+  .inp-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; text-align: center; margin-top: 4px; }
+  .btn-confirm { width: 100%; background: var(--orange); color: #fff; border-radius: 12px; padding: 14px; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; margin-top: 8px; }
+
+  /* ── SECTION TITLE ────────────────────────────────────── */
+  .section-hdr { padding: 16px 16px 8px; display: flex; align-items: center; justify-content: space-between; }
+  .section-hdr h2 { font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; }
+  .see-all { font-size: 12px; color: var(--lime); font-weight: 700; }
+
+  /* ── NOTIFICATION DOT ─────────────────────────────────── */
+  .dot { width: 7px; height: 7px; background: var(--lime); border-radius: 50%; position: absolute; top: 6px; right: 18px; }
+
+  /* ── MET BADGE ────────────────────────────────────────── */
+  .met-badge { background: rgba(204,255,0,.08); border: 1px solid rgba(204,255,0,.2); border-radius: 8px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; margin: 0 16px 12px; }
+  .met-badge .kcal { font-size: 20px; font-weight: 800; font-family: var(--font-mono); color: var(--lime); }
+  .met-badge .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .met-badge .formula { font-size: 10px; color: var(--muted); font-style: italic; }
+
+  /* ── TOASTS ───────────────────────────────────────────── */
+  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--border); border-radius: 999px; padding: 10px 20px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 200; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+
+  /* ── MISC ─────────────────────────────────────────────── */
+  .spacer { height: 20px; }
+  @keyframes numFlicker { 0%,100%{opacity:1} 50%{opacity:.8} }
+
+
+  /* ══════════════════════════════════════════════════════
+     DESKTOP LAYOUT  ≥ 768px
+  ══════════════════════════════════════════════════════ */
+  @media (min-width: 768px) {
+
+    html, body { overflow: hidden; }
+
+    /* ── Shell ── */
+    #app {
+      flex-direction: row;
+      height: 100vh;
+      max-width: 100%;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      height: 100vh;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .sidebar-logo {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo .logo-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+    .sidebar-logo .logo-name { font-size: 24px; font-weight: 900; letter-spacing: -0.5px; color: var(--lime); }
+    .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .sb-btn {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 14px; border-radius: 12px;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.03em;
+      color: var(--muted); transition: all .2s; text-align: left;
+      width: 100%;
+    }
+    .sb-btn:hover { background: var(--bg3); color: var(--text); }
+    .sb-btn.active { background: rgba(204,255,0,.1); color: var(--lime); }
+    .sb-btn i { width: 20px; height: 20px; flex-shrink: 0; }
+    .sb-start {
+      margin: 12px; background: var(--lime); color: #000;
+      border-radius: 12px; padding: 14px; font-size: 13px; font-weight: 800;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity .2s;
+    }
+    .sb-start:hover { opacity: .85; }
+    .sidebar-footer { padding: 16px 12px; border-top: 1px solid var(--border); }
+    .sb-user { display: flex; align-items: center; gap: 10px; }
+    .sb-user .avatar { width: 34px; height: 34px; font-size: 12px; }
+    .sb-user-info .name { font-size: 13px; font-weight: 700; }
+    .sb-user-info .lvl  { font-size: 10px; color: var(--lime); font-weight: 600; }
+
+    /* ── Hide bottom nav on desktop ── */
+    nav { display: none; }
+
+    /* ── Screens wrapper ── */
+    .screens-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .screen {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 0 32px;
+    }
+
+    /* ── Header ── */
+    .hdr { padding: 32px 28px 12px; }
+    .hdr h1 { font-size: 30px; }
+    .hdr .avatar { display: none; }
+
+    /* ── Cards / sections margin ── */
+    .card          { margin: 0 24px 14px; }
+    .section-hdr   { padding: 16px 24px 8px; }
+    .tab-bar       { margin: 12px 24px; }
+    .map-mock      { margin: 0 24px 14px; height: 280px; }
+    .metrics-row   { margin: 0 24px 14px; }
+    .met-badge     { margin: 0 24px 14px; }
+    .controls      { margin: 0 24px 14px; }
+    .exercise-list { margin: 0 24px 14px; }
+    .rest-timer    { margin: 0 24px 14px; }
+    .pool-counter  { margin: 0 24px 14px; }
+    .stroke-grid   { margin: 0 24px 14px; }
+    .period-toggle { margin: 0 24px 14px; }
+    .chart-card    { margin: 0 24px 14px; }
+    .stat-grid     { margin: 0 24px 14px; }
+    .profile-hero  { margin: 0 24px 14px; }
+
+    /* ── Toast position ── */
+    #toast { bottom: 32px; left: calc(var(--sidebar-w) + 50%); }
+
+    /* ══ DASHBOARD desktop grid ══ */
+    #s-home .desk-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      padding: 0;
+    }
+    #s-home .desk-col { min-width: 0; }
+
+    /* Rings card takes left col, bigger */
+    #s-home .rings-svg-wrap { width: 160px; height: 160px; }
+    #s-home .rings-svg-wrap svg { width: 160px; height: 160px; }
+
+    /* Quick start 3-col stays, but bigger buttons */
+    .qs-grid { grid-template-columns: repeat(3, 1fr); }
+
+    /* ══ ACTIVITY HUB desktop: 2-col (map | metrics) ══ */
+    #tab-run .desk-run {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 14px;
+      padding: 0 24px;
+      margin-bottom: 14px;
+    }
+    #tab-run .desk-run-left  { min-width: 0; }
+    #tab-run .desk-run-right { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    #tab-run .map-mock  { margin: 0; height: 100%; min-height: 260px; }
+    #tab-run .metrics-row { margin: 0; }
+    #tab-run .met-badge   { margin: 0; }
+    #tab-run .controls    { margin: 0; }
+
+    /* ══ GYM desktop: 2-col (exercises | rest+summary) ══ */
+    #tab-gym .desk-gym {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 14px;
+      padding: 0 24px;
+      margin-bottom: 14px;
+    }
+    #tab-gym .desk-gym-left  { min-width: 0; }
+    #tab-gym .desk-gym-right { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    #tab-gym .exercise-list { margin: 0; }
+    #tab-gym .rest-timer    { margin: 0; }
+    #tab-gym .met-badge     { margin: 0; }
+
+    /* ══ POOL desktop: 2-col (counter | strokes) ══ */
+    #tab-swim .desk-swim {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 0 24px;
+      margin-bottom: 14px;
+    }
+    #tab-swim .desk-swim-left  { min-width: 0; }
+    #tab-swim .desk-swim-right { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    #tab-swim .pool-counter { margin: 0; }
+    #tab-swim .stroke-grid  { margin: 0; grid-template-columns: repeat(2,1fr); }
+    #tab-swim .met-badge    { margin: 0; }
+
+    /* ══ STATS desktop: 4-col summary, then 2-col below ══ */
+    .stat-grid { grid-template-columns: repeat(4, 1fr); }
+    #s-stats .desk-stats-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 0 24px;
+      margin-bottom: 14px;
+    }
+    #s-stats .desk-stats-bottom .card { margin: 0; }
+    .chart-card canvas { max-height: 240px; }
+
+    /* ══ PROFILE desktop: hero row, then 2-col below ══ */
+    .profile-hero { flex-direction: row; text-align: left; gap: 24px; align-items: flex-start; }
+    .profile-hero .profile-avatar { margin-bottom: 0; flex-shrink: 0; }
+    .profile-hero-info { flex: 1; }
+    .xp-bar { margin-top: 10px; }
+    #s-profile .desk-profile-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 0 24px;
+      margin-bottom: 14px;
+    }
+    #s-profile .desk-profile-bottom .card { margin: 0; }
+    .badges-grid { grid-template-columns: repeat(3,1fr); }
+  }
+
+  /* ══ Wide desktop ≥ 1100px: expand sidebar slightly ══ */
+  @media (min-width: 1100px) {
+    :root { --sidebar-w: 240px; }
+    .hdr h1 { font-size: 32px; }
+  }
+
+  /* ══════════════════════════════════════════════════════
+     MAP ENGINE
+  ══════════════════════════════════════════════════════ */
+
+  /* sport toggle */
+  .sport-seg { display:flex; background:var(--bg3); border-radius:10px; padding:3px; margin:0 16px 10px; gap:4px; }
+  .sport-seg-btn { flex:1; padding:9px; border-radius:7px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); transition:all .2s; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .sport-seg-btn.active { background:var(--bg2); }
+  .sport-seg-btn.active.run-mode   { color:var(--mint); }
+  .sport-seg-btn.active.cycle-mode { color:var(--lime); }
+
+  /* map canvas wrapper */
+  .map-engine-wrap { position:relative; margin:0 16px 0; border-radius:var(--radius) var(--radius) 0 0; overflow:hidden; background:#0a150a; border:1px solid var(--border); border-bottom:none; cursor:grab; }
+  .map-engine-wrap:active { cursor:grabbing; }
+  #map-canvas { display:block; width:100%; height:100%; image-rendering:pixelated; }
+
+  /* map control cluster */
+  .map-ctrl-cluster { position:absolute; top:10px; right:10px; display:flex; flex-direction:column; gap:6px; z-index:10; }
+  .map-ctrl-btn { width:34px; height:34px; background:rgba(10,10,10,.82); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.1); border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--text); transition:all .15s; font-size:13px; }
+  .map-ctrl-btn:hover { background:rgba(25,25,25,.95); border-color:rgba(255,255,255,.2); }
+  .map-ctrl-btn.locked { border-color:var(--lime); color:var(--lime); box-shadow:0 0 8px rgba(204,255,0,.25); }
+  .map-ctrl-btn i { width:15px; height:15px; }
+
+  /* live badge (top-left overlay) */
+  .map-live-badge { position:absolute; top:10px; left:10px; background:rgba(10,10,10,.82); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:8px 12px; z-index:10; min-width:74px; }
+  .mlb-val { font-size:24px; font-weight:900; font-family:var(--font-mono); line-height:1; }
+  .mlb-lbl { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-top:2px; }
+
+  /* style chips (bottom-left) */
+  .map-style-bar { position:absolute; bottom:10px; left:10px; display:flex; gap:4px; z-index:10; }
+  .style-chip { padding:5px 9px; border-radius:6px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; background:rgba(10,10,10,.82); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.1); color:var(--muted); transition:all .15s; cursor:pointer; }
+  .style-chip.active { border-color:var(--lime); color:var(--lime); }
+  .style-chip:hover { border-color:rgba(255,255,255,.2); color:var(--text); }
+
+  /* zone legend (bottom-right) */
+  .zone-legend { position:absolute; bottom:10px; right:10px; background:rgba(10,10,10,.82); backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:8px 10px; z-index:10; display:flex; flex-direction:column; gap:4px; }
+  .zone-row { display:flex; align-items:center; gap:6px; }
+  .zone-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+  .zone-lbl { font-size:9px; color:#999; white-space:nowrap; }
+
+  /* elevation profile */
+  .elev-strip { margin:0 16px 10px; background:var(--bg2); border:1px solid var(--border); border-top:none; border-radius:0 0 var(--radius) var(--radius); padding:6px 10px 8px; }
+  .elev-strip canvas { display:block; width:100%; }
+
+  /* live metrics full panel */
+  .metrics-full { margin:0 16px 10px; display:flex; flex-direction:column; gap:8px; }
+  .mf-row { display:grid; gap:8px; }
+  .mf-box { background:var(--bg2); border-radius:12px; padding:14px 12px; border:1px solid var(--border); }
+  .mf-val { font-size:28px; font-weight:900; font-family:var(--font-mono); line-height:1; }
+  .mf-lbl { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+  .mf-sub { font-size:11px; font-weight:700; margin-top:6px; color:var(--muted); }
+
+  /* splits panel */
+  .splits-panel { margin:0 16px 10px; background:var(--bg2); border-radius:var(--radius); border:1px solid var(--border); overflow:hidden; }
+  .splits-head { display:grid; grid-template-columns:36px 1fr 1fr 1fr; padding:9px 14px; border-bottom:1px solid var(--border); background:var(--bg3); }
+  .splits-head span { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .splits-body { max-height:150px; overflow-y:auto; }
+  .splits-body::-webkit-scrollbar { width:3px; }
+  .splits-body::-webkit-scrollbar-thumb { background:var(--bg3); border-radius:3px; }
+  .split-row { display:grid; grid-template-columns:36px 1fr 1fr 1fr; padding:9px 14px; border-bottom:1px solid rgba(255,255,255,.04); }
+  .split-row:last-child { border-bottom:none; }
+  .split-row:hover { background:var(--bg3); }
+  .split-row .km-num  { font-size:11px; color:var(--muted); font-family:var(--font-mono); font-weight:700; }
+  .split-row .s-pace  { font-size:13px; font-family:var(--font-mono); color:var(--mint); font-weight:700; }
+  .split-row .s-hr    { font-size:13px; font-family:var(--font-mono); color:var(--red); }
+  .split-row .s-elev  { font-size:13px; font-family:var(--font-mono); }
+  .split-row .s-elev.up   { color:var(--orange); }
+  .split-row .s-elev.down { color:var(--blue); }
+
+  /* desktop: map engine responsive */
+  @media (min-width:768px) {
+    .sport-seg         { margin:0 24px 10px; }
+    .map-engine-wrap   { margin:0; border-bottom:none; border-radius:var(--radius) var(--radius) 0 0; }
+    .elev-strip        { margin:0; }
+    .metrics-full      { margin:0; }
+    .splits-panel      { margin:0; }
+    #tab-run .desk-run { display:grid; grid-template-columns:1fr 300px; gap:14px; padding:0 24px 14px; }
+    #tab-run .run-left { min-width:0; display:flex; flex-direction:column; }
+    #tab-run .run-right{ min-width:0; display:flex; flex-direction:column; gap:10px; overflow-y:auto; max-height:calc(100vh - 180px); }
+    #tab-run .run-right::-webkit-scrollbar { width:3px; }
+    #tab-run .run-right::-webkit-scrollbar-thumb { background:var(--bg3); border-radius:3px; }
+    #tab-run .map-engine-wrap { flex:1; min-height:300px; }
+    #tab-run .controls { margin:0; }
+  }
+  @media (min-width:1100px) {
+    #tab-run .desk-run { grid-template-columns:1fr 340px; }
+  }
+
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══════════════════════ SIDEBAR (desktop only) ════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-sub">Training App</div>
+      <div class="logo-name">VELOS</div>
+    </div>
+    <div class="sidebar-nav">
+      <button class="sb-btn active" id="sb-home" onclick="navigate('home',this,'sb')">
+        <i data-lucide="home"></i> Dashboard
+      </button>
+      <button class="sb-btn" id="sb-activity" onclick="navigate('activity',this,'sb')">
+        <i data-lucide="activity"></i> Activity Hub
+      </button>
+      <button class="sb-btn" id="sb-stats" onclick="navigate('stats',this,'sb')">
+        <i data-lucide="bar-chart-2"></i> Statistics
+      </button>
+      <button class="sb-btn" id="sb-profile" onclick="navigate('profile',this,'sb')">
+        <i data-lucide="user"></i> Profile
+      </button>
+    </div>
+    <button class="sb-start" onclick="navigate('activity',document.getElementById('sb-activity'),'sb')">
+      <i data-lucide="play" style="width:16px;height:16px"></i> Start Workout
+    </button>
+    <div class="sidebar-footer">
+      <div class="sb-user">
+        <div class="avatar">DA</div>
+        <div class="sb-user-info">
+          <div class="name">Alex Dahan</div>
+          <div class="lvl">Iron Athlete · Lv.15</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ══════════════════════ SCREENS WRAP ══════════════════ -->
+  <div class="screens-wrap">
+
+    <!-- ══════════════════════ DASHBOARD ═══════════════════ -->
+    <div class="screen active" id="s-home">
+      <div class="hdr">
+        <div>
+          <div class="sub" id="greeting">Good morning</div>
+          <h1>DASHBOARD</h1>
+        </div>
+        <div class="avatar">DA</div>
+      </div>
+
+      <!-- Desktop 2-col grid wrapper -->
+      <div class="desk-grid">
+        <div class="desk-col">
+          <div class="section-hdr"><h2>Today's Activity</h2></div>
+          <div class="card">
+            <div class="rings-wrap">
+              <div class="rings-svg-wrap">
+                <svg width="140" height="140" viewBox="0 0 140 140">
+                  <circle cx="70" cy="70" r="62" fill="none" stroke="#1e1e20" stroke-width="10"/>
+                  <circle cx="70" cy="70" r="62" fill="none" stroke="var(--lime)" stroke-width="10"
+                    stroke-dasharray="389.6" stroke-dashoffset="97.4" stroke-linecap="round"
+                    transform="rotate(-90 70 70)"/>
+                  <circle cx="70" cy="70" r="48" fill="none" stroke="#1e1e20" stroke-width="10"/>
+                  <circle cx="70" cy="70" r="48" fill="none" stroke="var(--red)" stroke-width="10"
+                    stroke-dasharray="301.6" stroke-dashoffset="120.6" stroke-linecap="round"
+                    transform="rotate(-90 70 70)"/>
+                  <circle cx="70" cy="70" r="34" fill="none" stroke="#1e1e20" stroke-width="10"/>
+                  <circle cx="70" cy="70" r="34" fill="none" stroke="var(--blue)" stroke-width="10"
+                    stroke-dasharray="213.6" stroke-dashoffset="64.1" stroke-linecap="round"
+                    transform="rotate(-90 70 70)"/>
+                </svg>
+                <div class="rings-center">
+                  <div class="big">1847</div>
+                  <div class="lbl">kcal</div>
+                </div>
+              </div>
+              <div class="rings-legend">
+                <div class="ring-item">
+                  <div class="ring-dot" style="background:var(--lime)"></div>
+                  <div class="ring-info">
+                    <div class="name">Calories</div>
+                    <div class="val" style="color:var(--lime)">1847</div>
+                    <div class="goal">/ 2500 kcal</div>
+                  </div>
+                </div>
+                <div class="ring-item">
+                  <div class="ring-dot" style="background:var(--red)"></div>
+                  <div class="ring-info">
+                    <div class="name">Active Min</div>
+                    <div class="val" style="color:var(--red)">42</div>
+                    <div class="goal">/ 60 min</div>
+                  </div>
+                </div>
+                <div class="ring-item">
+                  <div class="ring-dot" style="background:var(--blue)"></div>
+                  <div class="ring-info">
+                    <div class="name">Steps</div>
+                    <div class="val" style="color:var(--blue)">7,240</div>
+                    <div class="goal">/ 10,000</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-hdr"><h2>Today's Plan</h2></div>
+          <div class="card tip-card">
+            <div class="tip-label">Coach Tip</div>
+            <div class="tip-text" id="tip-text">Your VO2max trend is up 4% this month.</div>
+          </div>
+          <div class="card">
+            <div class="card-title">Scheduled</div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:36px;height:36px;background:rgba(57,255,122,.12);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--mint)"><i data-lucide="zap" style="width:18px;height:18px"></i></div>
+                <div style="flex:1"><div style="font-size:13px;font-weight:700">Easy Run 6 km</div><div style="font-size:11px;color:var(--muted)">6:00 AM · Est. 38 min</div></div>
+                <div style="font-size:11px;color:var(--lime);font-weight:700">Today</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:36px;height:36px;background:rgba(255,94,26,.12);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--orange)"><i data-lucide="dumbbell" style="width:18px;height:18px"></i></div>
+                <div style="flex:1"><div style="font-size:13px;font-weight:700">Upper Body Strength</div><div style="font-size:11px;color:var(--muted)">7:30 PM · Est. 55 min</div></div>
+                <div style="font-size:11px;color:var(--muted);font-weight:700">Later</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="desk-col">
+          <div class="section-hdr"><h2>Quick Start</h2><span class="see-all">See all</span></div>
+          <div class="card">
+            <div class="qs-grid">
+              <button class="qs-btn" onclick="startActivity('run')">
+                <div class="qs-icon run"><i data-lucide="zap"></i></div>
+                <span style="color:var(--mint)">Run</span>
+              </button>
+              <button class="qs-btn" onclick="startActivity('gym')">
+                <div class="qs-icon gym"><i data-lucide="dumbbell"></i></div>
+                <span style="color:var(--orange)">Gym</span>
+              </button>
+              <button class="qs-btn" onclick="startActivity('swim')">
+                <div class="qs-icon swim"><i data-lucide="waves"></i></div>
+                <span style="color:var(--blue)">Swim</span>
+              </button>
+              <button class="qs-btn" onclick="startActivity('run')">
+                <div class="qs-icon bike"><i data-lucide="bike"></i></div>
+                <span style="color:var(--lime)">Cycle</span>
+              </button>
+              <button class="qs-btn" onclick="startActivity('gym')">
+                <div class="qs-icon yoga"><i data-lucide="activity"></i></div>
+                <span style="color:#b478ff">Yoga</span>
+              </button>
+              <button class="qs-btn" onclick="startActivity('run')">
+                <div class="qs-icon hike"><i data-lucide="mountain"></i></div>
+                <span style="color:#ffc832">Hike</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Weekly summary mini-chart -->
+          <div class="section-hdr"><h2>This Week</h2></div>
+          <div class="chart-card">
+            <canvas id="home-chart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+    </div>
+
+    <!-- ══════════════════════ ACTIVITY HUB ════════════════ -->
+    <div class="screen" id="s-activity">
+      <div class="hdr"><div><div class="sub">Track</div><h1>ACTIVITY HUB</h1></div></div>
+
+      <div class="tab-bar">
+        <button class="tab-btn run-tab active"  onclick="switchTab('run')">Outdoor</button>
+        <button class="tab-btn gym-tab"         onclick="switchTab('gym')">Gym</button>
+        <button class="tab-btn swim-tab"        onclick="switchTab('swim')">Pool</button>
+      </div>
+
+      <!-- OUTDOOR TAB -->
+      <div class="tab-pane active" id="tab-run">
+
+        <!-- Sport selector -->
+        <div class="sport-seg">
+          <button class="sport-seg-btn active run-mode" id="sport-run" onclick="setSport('run')">
+            <i data-lucide="zap" style="width:13px;height:13px"></i> Run
+          </button>
+          <button class="sport-seg-btn cycle-mode" id="sport-cycle" onclick="setSport('cycle')">
+            <i data-lucide="bike" style="width:13px;height:13px"></i> Cycle
+          </button>
+        </div>
+
+        <!-- Desktop 2-col wrapper -->
+        <div class="desk-run">
+
+          <!-- LEFT: map + elevation -->
+          <div class="run-left">
+            <!-- Canvas map -->
+            <div class="map-engine-wrap" id="map-wrap" style="height:300px">
+              <canvas id="map-canvas"></canvas>
+
+              <!-- Live pace/speed badge -->
+              <div class="map-live-badge">
+                <div class="mlb-val" id="mlb-val" style="color:var(--mint)">5:42</div>
+                <div class="mlb-lbl" id="mlb-lbl">min / km</div>
+              </div>
+
+              <!-- Controls cluster -->
+              <div class="map-ctrl-cluster">
+                <button class="map-ctrl-btn locked" id="btn-lock" title="Lock to position" onclick="mapEng && mapEng.toggleLock()">
+                  <i data-lucide="crosshair"></i>
+                </button>
+                <button class="map-ctrl-btn" title="Zoom in"  onclick="mapEng && mapEng.zoomBy(1.25)">
+                  <i data-lucide="plus"></i>
+                </button>
+                <button class="map-ctrl-btn" title="Zoom out" onclick="mapEng && mapEng.zoomBy(0.8)">
+                  <i data-lucide="minus"></i>
+                </button>
+              </div>
+
+              <!-- Map style chips -->
+              <div class="map-style-bar">
+                <button class="style-chip active" id="mc-dark"      onclick="mapEng && mapEng.setStyle('dark')">Dark</button>
+                <button class="style-chip"        id="mc-terrain"   onclick="mapEng && mapEng.setStyle('terrain')">Terrain</button>
+                <button class="style-chip"        id="mc-night"     onclick="mapEng && mapEng.setStyle('night')">Night</button>
+              </div>
+
+              <!-- Pace zone legend -->
+              <div class="zone-legend" id="zone-legend">
+                <div class="zone-row"><div class="zone-dot" style="background:#FF3B30"></div><span class="zone-lbl">Sprint &lt;4:00</span></div>
+                <div class="zone-row"><div class="zone-dot" style="background:#FF5E1A"></div><span class="zone-lbl">Hard 4–5:00</span></div>
+                <div class="zone-row"><div class="zone-dot" style="background:#CCFF00"></div><span class="zone-lbl">Tempo 5–6:00</span></div>
+                <div class="zone-row"><div class="zone-dot" style="background:#39FF7A"></div><span class="zone-lbl">Easy 6–7:00</span></div>
+                <div class="zone-row"><div class="zone-dot" style="background:#00BFFF"></div><span class="zone-lbl">Recovery 7+</span></div>
+              </div>
+            </div>
+
+            <!-- Elevation strip -->
+            <div class="elev-strip">
+              <canvas id="elev-canvas" height="52"></canvas>
+            </div>
+          </div>
+
+          <!-- RIGHT: metrics + splits + controls -->
+          <div class="run-right">
+
+            <!-- Big metric pair: pace + distance -->
+            <div class="mf-row" style="grid-template-columns:1fr 1fr">
+              <div class="mf-box">
+                <div class="mf-val" id="mf-pace" style="color:var(--mint)">5:42</div>
+                <div class="mf-lbl" id="mf-pace-lbl">Pace (min/km)</div>
+                <div class="mf-sub" id="mf-avg">Avg 5:58</div>
+              </div>
+              <div class="mf-box">
+                <div class="mf-val" id="mf-dist" style="color:var(--lime)">3.84</div>
+                <div class="mf-lbl">Distance (km)</div>
+                <div class="mf-sub">Target: 6.0 km</div>
+              </div>
+            </div>
+
+            <!-- Triple row: time, HR, cadence -->
+            <div class="mf-row" style="grid-template-columns:1fr 1fr 1fr">
+              <div class="mf-box">
+                <div class="mf-val" id="mf-time" style="font-size:20px">37:14</div>
+                <div class="mf-lbl">Duration</div>
+              </div>
+              <div class="mf-box">
+                <div class="mf-val" id="mf-hr" style="font-size:20px;color:var(--red)">158</div>
+                <div class="mf-lbl">HR (bpm)</div>
+              </div>
+              <div class="mf-box">
+                <div class="mf-val" id="mf-cad" style="font-size:20px;color:var(--orange)">176</div>
+                <div class="mf-lbl" id="mf-cad-lbl">Cadence</div>
+              </div>
+            </div>
+
+            <!-- Double row: elev gain + kcal -->
+            <div class="mf-row" style="grid-template-columns:1fr 1fr">
+              <div class="mf-box">
+                <div class="mf-val" id="mf-elev" style="font-size:20px;color:var(--blue)">+48m</div>
+                <div class="mf-lbl">Elev Gain</div>
+              </div>
+              <div class="mf-box">
+                <div class="mf-val" id="mf-kcal" style="font-size:20px;color:var(--lime)">384</div>
+                <div class="mf-lbl">Calories</div>
+              </div>
+            </div>
+
+            <!-- Splits -->
+            <div class="splits-panel">
+              <div class="splits-head">
+                <span>KM</span><span>Pace</span><span>HR</span><span>Elev</span>
+              </div>
+              <div class="splits-body" id="splits-body">
+                <div class="split-row"><span class="km-num">1</span><span class="s-pace">5:44</span><span class="s-hr">152</span><span class="s-elev up">+18m</span></div>
+                <div class="split-row"><span class="km-num">2</span><span class="s-pace">5:51</span><span class="s-hr">156</span><span class="s-elev up">+22m</span></div>
+                <div class="split-row"><span class="km-num">3</span><span class="s-pace">5:38</span><span class="s-hr">160</span><span class="s-elev down">-14m</span></div>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="controls" style="margin:0">
+              <button class="btn-icon" onclick="mapEng && mapEng.logLap()"><i data-lucide="flag" style="width:20px;height:20px;color:var(--lime)"></i></button>
+              <button class="btn-start" id="run-btn" onclick="toggleRun()">PAUSE RUN</button>
+              <button class="btn-icon" onclick="stopRun()"><i data-lucide="square" style="width:20px;height:20px;color:var(--red)"></i></button>
+            </div>
+
+          </div><!-- /run-right -->
+        </div><!-- /desk-run -->
+      </div>
+
+      <!-- GYM TAB -->
+      <div class="tab-pane" id="tab-gym">
+        <div class="desk-gym">
+          <div class="desk-gym-left">
+            <div class="exercise-list">
+              <div class="ex-card">
+                <div class="ex-header">
+                  <div><div class="ex-name">Bench Press</div><div class="ex-muscle">Chest · Triceps</div></div>
+                  <div style="font-size:12px;color:var(--muted)">4 sets</div>
+                </div>
+                <div class="sets-row">
+                  <div class="set-pill done"><span class="s-lbl">SET 1</span>80×10</div>
+                  <div class="set-pill done"><span class="s-lbl">SET 2</span>80×8</div>
+                  <div class="set-pill done"><span class="s-lbl">SET 3</span>85×8</div>
+                  <button class="add-set-btn" onclick="openSetInput('Bench Press')">+ Set 4</button>
+                </div>
+              </div>
+              <div class="ex-card">
+                <div class="ex-header">
+                  <div><div class="ex-name">Pull-Ups</div><div class="ex-muscle">Back · Biceps</div></div>
+                  <div style="font-size:12px;color:var(--muted)">3 sets</div>
+                </div>
+                <div class="sets-row">
+                  <div class="set-pill done"><span class="s-lbl">SET 1</span>BW×12</div>
+                  <div class="set-pill done"><span class="s-lbl">SET 2</span>BW×10</div>
+                  <button class="add-set-btn" onclick="openSetInput('Pull-Ups')">+ Set 3</button>
+                </div>
+              </div>
+              <div class="ex-card">
+                <div class="ex-header">
+                  <div><div class="ex-name">Deadlift</div><div class="ex-muscle">Posterior Chain</div></div>
+                  <div style="font-size:12px;color:var(--muted)">3 sets</div>
+                </div>
+                <div class="sets-row">
+                  <button class="add-set-btn" onclick="openSetInput('Deadlift')">+ Set 1</button>
+                </div>
+              </div>
+              <button style="width:100%;background:rgba(255,94,26,.1);border:1px dashed rgba(255,94,26,.3);border-radius:12px;padding:14px;font-size:13px;font-weight:700;color:var(--orange);text-transform:uppercase;letter-spacing:.06em" onclick="showToast('Exercise added!')">+ Add Exercise</button>
+            </div>
+          </div>
+          <div class="desk-gym-right">
+            <div class="rest-timer" id="rest-timer">
+              <svg class="rest-circle" viewBox="0 0 60 60">
+                <circle cx="30" cy="30" r="26" fill="none" stroke="var(--bg3)" stroke-width="5"/>
+                <circle cx="30" cy="30" r="26" fill="none" stroke="var(--orange)" stroke-width="5"
+                  stroke-dasharray="163.4" stroke-dashoffset="0" stroke-linecap="round"
+                  transform="rotate(-90 30 30)" id="rest-arc"/>
+              </svg>
+              <div class="rest-info">
+                <div class="title">Rest Timer</div>
+                <div class="countdown" id="rest-time">1:30</div>
+                <div class="sub">Rest between sets</div>
+              </div>
+              <button style="margin-left:auto;color:var(--orange);font-size:12px;font-weight:700" onclick="skipRest()">SKIP</button>
+            </div>
+            <div class="met-badge">
+              <div>
+                <div class="lbl">Calories (MET 6.0)</div>
+                <div class="kcal">270</div>
+              </div>
+              <div class="formula">MET × 75kg × 0.60h</div>
+            </div>
+            <!-- Gym summary -->
+            <div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700">Session Summary</div>
+              <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--muted)">Sets completed</span><span style="font-size:14px;font-weight:800;font-family:var(--font-mono);color:var(--orange)">5</span></div>
+              <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--muted)">Total volume</span><span style="font-size:14px;font-weight:800;font-family:var(--font-mono);color:var(--orange)">1,680 kg</span></div>
+              <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--muted)">Duration</span><span style="font-size:14px;font-weight:800;font-family:var(--font-mono)">36:00</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POOL TAB -->
+      <div class="tab-pane" id="tab-swim">
+        <div class="desk-swim">
+          <div class="desk-swim-left">
+            <div class="pool-counter">
+              <div class="lap-num" id="lap-count">7</div>
+              <div class="lap-label">Laps Completed</div>
+              <div style="display:flex;gap:12px;margin-top:12px;justify-content:center">
+                <div style="text-align:center">
+                  <div style="font-size:22px;font-weight:800;font-family:var(--font-mono)">350m</div>
+                  <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Distance</div>
+                </div>
+                <div style="width:1px;background:var(--border)"></div>
+                <div style="text-align:center">
+                  <div style="font-size:22px;font-weight:800;font-family:var(--font-mono)" id="swim-time">12:40</div>
+                  <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Duration</div>
+                </div>
+                <div style="width:1px;background:var(--border)"></div>
+                <div style="text-align:center">
+                  <div style="font-size:22px;font-weight:800;font-family:var(--font-mono);color:var(--blue)" id="swim-kcal">125</div>
+                  <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">kcal</div>
+                </div>
+              </div>
+              <button class="lap-btn" onclick="logLap()">+ LAP COMPLETED</button>
+            </div>
+          </div>
+          <div class="desk-swim-right">
+            <div class="section-hdr" style="padding:0 0 8px"><h2>Stroke Type</h2></div>
+            <div class="stroke-grid">
+              <button class="stroke-btn active" id="stroke-free"   onclick="setStroke('free')">Freestyle</button>
+              <button class="stroke-btn"        id="stroke-back"   onclick="setStroke('back')">Backstroke</button>
+              <button class="stroke-btn"        id="stroke-breast" onclick="setStroke('breast')">Breaststroke</button>
+              <button class="stroke-btn"        id="stroke-fly"    onclick="setStroke('fly')">Butterfly</button>
+            </div>
+            <div class="met-badge">
+              <div>
+                <div class="lbl">Calories (MET 5.8)</div>
+                <div class="kcal">125</div>
+              </div>
+              <div class="formula">MET × 75kg × 0.29h</div>
+            </div>
+            <!-- Pool best times -->
+            <div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700">Best Times</div>
+              <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--muted)">100m Freestyle</span><span style="font-size:14px;font-weight:800;font-family:var(--font-mono);color:var(--blue)">1:48</span></div>
+              <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--muted)">200m Freestyle</span><span style="font-size:14px;font-weight:800;font-family:var(--font-mono);color:var(--blue)">3:52</span></div>
+              <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--muted)">400m Freestyle</span><span style="font-size:14px;font-weight:800;font-family:var(--font-mono);color:var(--blue)">7:48</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════ STATISTICS ══════════════════ -->
+    <div class="screen" id="s-stats">
+      <div class="hdr"><div><div class="sub">Analytics</div><h1>STATISTICS</h1></div></div>
+
+      <div class="period-toggle">
+        <button class="period-btn active" onclick="setPeriod(this,'week')">Week</button>
+        <button class="period-btn"        onclick="setPeriod(this,'month')">Month</button>
+        <button class="period-btn"        onclick="setPeriod(this,'year')">Year</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="s-val" style="color:var(--mint)">42.8</div>
+          <div class="s-lbl">Total km</div>
+          <div class="s-delta up">+12% vs last week</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" style="color:var(--orange)">4,820</div>
+          <div class="s-lbl">Total kcal</div>
+          <div class="s-delta up">+8%</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" style="color:var(--lime)">5</div>
+          <div class="s-lbl">Workouts</div>
+          <div class="s-delta up">+1 vs last</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" style="color:var(--blue)">4h 22m</div>
+          <div class="s-lbl">Active Time</div>
+          <div class="s-delta dn">-5%</div>
+        </div>
+      </div>
+
+      <div class="section-hdr"><h2>Volume Chart</h2></div>
+      <div class="chart-card">
+        <canvas id="vol-chart"></canvas>
+      </div>
+
+      <!-- Heatmap + PRs side by side on desktop -->
+      <div class="desk-stats-bottom">
+        <div class="card">
+          <div class="card-title">Activity Heatmap</div>
+          <div class="heatmap-grid" id="heatmap"></div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:10px">
+            <span style="font-size:10px;color:var(--muted)">Less</span>
+            <div style="width:10px;height:10px;border-radius:2px;background:var(--bg3)"></div>
+            <div style="width:10px;height:10px;border-radius:2px;background:rgba(57,255,122,.2)"></div>
+            <div style="width:10px;height:10px;border-radius:2px;background:rgba(57,255,122,.5)"></div>
+            <div style="width:10px;height:10px;border-radius:2px;background:rgba(57,255,122,.9)"></div>
+            <span style="font-size:10px;color:var(--muted)">More</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Personal Records</div>
+          <div class="pr-list">
+            <div class="pr-row">
+              <div class="pr-icon" style="background:rgba(57,255,122,.12)">🏃</div>
+              <div class="pr-text"><div class="name">5K Run</div><div class="date">Mar 12 · Best ever</div></div>
+              <div class="pr-val" style="color:var(--mint)">22:14</div>
+            </div>
+            <div class="pr-row">
+              <div class="pr-icon" style="background:rgba(57,255,122,.12)">🏃</div>
+              <div class="pr-text"><div class="name">10K Run</div><div class="date">Feb 28</div></div>
+              <div class="pr-val" style="color:var(--mint)">48:02</div>
+            </div>
+            <div class="pr-row">
+              <div class="pr-icon" style="background:rgba(255,94,26,.12)">🏋️</div>
+              <div class="pr-text"><div class="name">Bench Press</div><div class="date">Mar 10 · Best ever</div></div>
+              <div class="pr-val" style="color:var(--orange)">102.5 kg</div>
+            </div>
+            <div class="pr-row">
+              <div class="pr-icon" style="background:rgba(255,94,26,.12)">🏋️</div>
+              <div class="pr-text"><div class="name">Deadlift</div><div class="date">Feb 15</div></div>
+              <div class="pr-val" style="color:var(--orange)">165 kg</div>
+            </div>
+            <div class="pr-row">
+              <div class="pr-icon" style="background:rgba(0,191,255,.12)">🏊</div>
+              <div class="pr-text"><div class="name">400m Swim</div><div class="date">Jan 22</div></div>
+              <div class="pr-val" style="color:var(--blue)">7:48</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+    </div>
+
+    <!-- ══════════════════════ PROFILE ══════════════════════ -->
+    <div class="screen" id="s-profile">
+      <div class="hdr"><div><div class="sub">Your</div><h1>PROFILE</h1></div></div>
+
+      <div class="profile-hero">
+        <div class="profile-avatar">DA</div>
+        <div class="profile-hero-info" style="flex:1">
+          <div class="profile-name">Alex Dahan</div>
+          <div class="profile-level">Iron Athlete · Level 15</div>
+          <div class="xp-bar"><div class="xp-fill" style="width:68%"></div></div>
+          <div class="xp-label">6,840 / 10,000 XP to Level 16</div>
+          <div style="display:flex;gap:24px;margin-top:16px">
+            <div><div style="font-size:20px;font-weight:800;color:var(--lime)">127</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Workouts</div></div>
+            <div style="width:1px;background:var(--border)"></div>
+            <div><div style="font-size:20px;font-weight:800;color:var(--mint)">842 km</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Total</div></div>
+            <div style="width:1px;background:var(--border)"></div>
+            <div><div style="font-size:20px;font-weight:800;color:var(--orange)">4.2T</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Lifted</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Badges + challenge side by side on desktop -->
+      <div class="desk-profile-bottom">
+        <div class="card">
+          <div class="card-title">Badges</div>
+          <div class="badges-grid">
+            <div class="badge earned"><div class="badge-icon">🏅</div><div class="badge-name">First Run</div></div>
+            <div class="badge earned"><div class="badge-icon">🏆</div><div class="badge-name">Half Marathon</div></div>
+            <div class="badge earned"><div class="badge-icon">💪</div><div class="badge-name">10-ton Lifter</div></div>
+            <div class="badge earned"><div class="badge-icon">🔥</div><div class="badge-name">7-Day Streak</div></div>
+            <div class="badge earned"><div class="badge-icon">🌊</div><div class="badge-name">Open Water</div></div>
+            <div class="badge"><div class="badge-icon" style="opacity:.25">🌟</div><div class="badge-name">Full Marathon</div></div>
+            <div class="badge"><div class="badge-icon" style="opacity:.25">⚡</div><div class="badge-name">30-Day Streak</div></div>
+            <div class="badge"><div class="badge-icon" style="opacity:.25">🚀</div><div class="badge-name">Sub-20 5K</div></div>
+            <div class="badge"><div class="badge-icon" style="opacity:.25">🦅</div><div class="badge-name">Ironman</div></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="card" style="background:linear-gradient(135deg,rgba(204,255,0,.08),rgba(57,255,122,.04));border-color:rgba(204,255,0,.2)">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+              <div style="font-size:28px">⚔️</div>
+              <div>
+                <div style="font-size:14px;font-weight:800">Run 30 km This Week</div>
+                <div style="font-size:11px;color:var(--muted)">4 days remaining · 2,500 XP reward</div>
+              </div>
+            </div>
+            <div style="background:var(--bg3);border-radius:999px;height:8px;overflow:hidden">
+              <div style="width:57%;height:100%;background:linear-gradient(90deg,var(--lime),var(--mint));border-radius:999px"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px">
+              <span style="font-size:11px;color:var(--muted)">17.1 / 30 km</span>
+              <span style="font-size:11px;color:var(--lime);font-weight:700">57%</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Friends</div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#FF5E1A,#FF9800);display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:14px">MK</div>
+                <div style="flex:1"><div style="font-size:13px;font-weight:700">Mia K.</div><div style="font-size:11px;color:var(--muted)">Ran 8.2 km · 2h ago</div></div>
+                <div style="font-size:13px;font-weight:700;color:var(--orange)">Lv.18</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#00BFFF,#0066cc);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:14px">JR</div>
+                <div style="flex:1"><div style="font-size:13px;font-weight:700">Jules R.</div><div style="font-size:11px;color:var(--muted)">Swam 1.5 km · Yesterday</div></div>
+                <div style="font-size:13px;font-weight:700;color:var(--blue)">Lv.12</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#CCFF00,#39FF7A);display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:14px">TP</div>
+                <div style="flex:1"><div style="font-size:13px;font-weight:700">Tom P.</div><div style="font-size:11px;color:var(--muted)">Deadlift 180 kg PR! · 5h ago</div></div>
+                <div style="font-size:13px;font-weight:700;color:var(--lime)">Lv.22</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+    </div>
+
+  </div><!-- /screens-wrap -->
+
+  <!-- ══════════════════════ BOTTOM NAV (mobile) ════════════ -->
+  <nav>
+    <button class="active" onclick="navigate('home',this,'nav')" id="nav-home">
+      <i data-lucide="home"></i>
+      Home
+    </button>
+    <button onclick="navigate('activity',this,'nav')" id="nav-activity">
+      <div class="start-pill"><i data-lucide="play" style="width:14px;height:14px"></i> START</div>
+    </button>
+    <button onclick="navigate('stats',this,'nav')" id="nav-stats">
+      <i data-lucide="bar-chart-2"></i>
+      Stats
+    </button>
+    <button onclick="navigate('profile',this,'nav')" id="nav-profile">
+      <i data-lucide="user"></i>
+      Profile
+      <div class="dot"></div>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<!-- ══════════════════════ SET INPUT SHEET ═══════════════════ -->
+<div class="overlay" id="set-overlay" onclick="closeSheet(event)">
+  <div class="sheet">
+    <h3 id="sheet-title">Log Set — Bench Press</h3>
+    <div class="input-row">
+      <div>
+        <input class="inp" id="inp-weight" type="number" value="85" placeholder="0"/>
+        <div class="inp-label">Weight (kg)</div>
+      </div>
+      <div>
+        <input class="inp" id="inp-reps" type="number" value="8" placeholder="0"/>
+        <div class="inp-label">Reps</div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:12px;text-align:center">Est. +18 kcal · MET 6.0</div>
+    <button class="btn-confirm" onclick="confirmSet()">LOG SET</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── NAV ──────────────────────────────────────────────────────
+function navigate(id, btn, source) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('s-' + id).classList.add('active');
+
+  // sync sidebar
+  document.querySelectorAll('.sb-btn').forEach(b => b.classList.remove('active'));
+  const sbEl = document.getElementById('sb-' + id);
+  if (sbEl) sbEl.classList.add('active');
+
+  // sync bottom nav
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  const navEl = document.getElementById('nav-' + id);
+  if (navEl) navEl.classList.add('active');
+
+  if (id === 'stats') initCharts();
+}
+
+// ── TABS ─────────────────────────────────────────────────────
+function switchTab(t) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelector('.' + t + '-tab').classList.add('active');
+  document.getElementById('tab-' + t).classList.add('active');
+}
+
+// ── QUICK START ──────────────────────────────────────────────
+function startActivity(type) {
+  navigate('activity', document.getElementById('nav-activity'), 'nav');
+  switchTab(type === 'swim' ? 'swim' : type === 'gym' ? 'gym' : 'run');
+}
+
+// ── RUN / CYCLE CONTROLS (delegate to MapEngine) ─────────────
+function toggleRun() {
+  if (!mapEng) return;
+  mapEng.running = !mapEng.running;
+  document.getElementById('run-btn').textContent = mapEng.running ? 'PAUSE RUN' : 'RESUME RUN';
+  showToast(mapEng.running ? 'Run resumed!' : 'Run paused');
+}
+function stopRun() {
+  if (mapEng) mapEng.running = false;
+  document.getElementById('run-btn').textContent = 'START RUN';
+  showToast('Run saved! Great work!');
+}
+
+// ── SPORT TOGGLE ─────────────────────────────────────────────
+function setSport(mode) {
+  document.getElementById('sport-run').classList.toggle('active',   mode === 'run');
+  document.getElementById('sport-cycle').classList.toggle('active', mode === 'cycle');
+  if (mapEng) mapEng.setSport(mode);
+}
+
+// ══════════════════════════════════════════════════════════════
+// VELOS MAP ENGINE
+// ══════════════════════════════════════════════════════════════
+let mapEng = null;
+
+class VelosMapEngine {
+  constructor() {
+    this.cvs      = document.getElementById('map-canvas');
+    this.ctx      = this.cvs.getContext('2d');
+    this.elevCvs  = document.getElementById('elev-canvas');
+    this.elevCtx  = this.elevCvs.getContext('2d');
+
+    // View state
+    this.zoom   = 1.55;
+    this.panX   = 0;   // world-space centre of viewport
+    this.panY   = 0;
+    this.locked = true;
+
+    // Map style: 'dark' | 'terrain' | 'night'
+    this.style  = 'dark';
+    this.sport  = 'run';
+
+    // Simulation
+    this.running = true;
+    this.elapsed = 2234;    // seconds pre-seeded (37:14)
+    this.traveled = 0;      // fractional route index
+    this.elevGain = 48;
+    this.lapCount = 0;
+    this.lapMarkers = [];
+    this.splits = [
+      { km:1, pace:'5:44', hr:152, elev:+18 },
+      { km:2, pace:'5:51', hr:156, elev:+22 },
+      { km:3, pace:'5:38', hr:160, elev:-14 },
+    ];
+    this.totalPaceSum = 0;
+    this.totalPaceCount = 0;
+
+    // Drag
+    this.drag = { on:false, sx:0, sy:0, px:0, py:0 };
+    this.lastTS = null;
+    this.raf = null;
+
+    // Zoom limits
+    this.minZoom = 0.5;
+    this.maxZoom = 5.0;
+
+    this.route = this.buildRoute();
+    this.normaliseDistances();
+    this.totalKm = this.route[this.route.length - 1].cumKm;
+
+    // Seed position at 3.84 km
+    this.traveled = this.kmToIdx(3.84);
+    const seedPt = this.route[Math.floor(this.traveled)];
+    this.panX = seedPt.x;
+    this.panY = seedPt.y;
+
+    this.resizeCvs();
+    this.bindEvents();
+    this.renderElev();
+    this.raf = requestAnimationFrame(ts => this.loop(ts));
+  }
+
+  // ── ROUTE ─────────────────────────────────────────────────
+  buildRoute() {
+    // Catmull-Rom control points (world coords)
+    const ctrl = [
+      {x:400,y:390,e:42},{x:402,y:322,e:47},{x:414,y:264,e:54},
+      {x:447,y:220,e:61},{x:494,y:196,e:67},{x:548,y:184,e:71},
+      {x:599,y:187,e:70},{x:638,y:207,e:65},{x:660,y:244,e:59},
+      {x:663,y:290,e:53},{x:648,y:337,e:48},{x:614,y:373,e:45},
+      {x:568,y:400,e:43},{x:516,y:415,e:42},{x:462,y:422,e:41},
+      {x:413,y:420,e:41},{x:363,y:410,e:42},{x:317,y:393,e:45},
+      {x:278,y:368,e:49},{x:256,y:334,e:54},{x:249,y:296,e:59},
+      {x:256,y:255,e:65},{x:277,y:219,e:70},{x:310,y:197,e:74},
+      {x:349,y:188,e:75},{x:384,y:190,e:73},{x:404,y:215,e:68},
+      {x:408,y:258,e:61},{x:404,y:316,e:52},{x:400,y:390,e:42},
+    ];
+    const pts = [], STEPS = 10;
+    for (let i = 0; i < ctrl.length - 1; i++) {
+      const p0 = ctrl[Math.max(0, i-1)];
+      const p1 = ctrl[i];
+      const p2 = ctrl[i+1];
+      const p3 = ctrl[Math.min(ctrl.length-1, i+2)];
+      for (let t = 0; t < STEPS; t++) {
+        const s = t / STEPS;
+        pts.push({
+          x: this.cr(p0.x,p1.x,p2.x,p3.x,s),
+          y: this.cr(p0.y,p1.y,p2.y,p3.y,s),
+          e: Math.round(this.cr(p0.e,p1.e,p2.e,p3.e,s)),
+          cumKm: 0
+        });
+      }
+    }
+    pts.push({ x:400, y:390, e:42, cumKm:0 });
+    return pts;
+  }
+
+  cr(p0,p1,p2,p3,t) {
+    return 0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
+  }
+
+  normaliseDistances() {
+    let total = 0;
+    this.route[0].cumKm = 0;
+    for (let i = 1; i < this.route.length; i++) {
+      const dx = this.route[i].x - this.route[i-1].x;
+      const dy = this.route[i].y - this.route[i-1].y;
+      total += Math.sqrt(dx*dx + dy*dy);
+      this.route[i].cumKm = total;
+    }
+    // Scale to exactly 5.9 km
+    const scale = 5.9 / total;
+    this.route.forEach(p => p.cumKm *= scale);
+  }
+
+  kmToIdx(km) {
+    for (let i = 0; i < this.route.length; i++) {
+      if (this.route[i].cumKm >= km) return i;
+    }
+    return this.route.length - 1;
+  }
+
+  // ── PACE SIMULATION ──────────────────────────────────────
+  simulatePace(idx) {
+    const r = this.route;
+    const elevDelta = idx >= 5 ? (r[idx].e - r[idx-5].e) : 0;
+    const t = idx / r.length;
+    return 330 + elevDelta * 2.8
+      + 45 * Math.sin(t * Math.PI * 4.5 + 0.8)
+      + 22 * Math.cos(t * Math.PI * 9.3)
+      + 12 * Math.sin(t * Math.PI * 17 + 2.1);
+  }
+
+  paceColor(sec) {
+    if (sec < 240) return '#FF3B30';
+    if (sec < 300) return '#FF5E1A';
+    if (sec < 360) return '#CCFF00';
+    if (sec < 420) return '#39FF7A';
+    return '#00BFFF';
+  }
+
+  // ── COORDINATE TRANSFORM ─────────────────────────────────
+  toScreen(wx, wy) {
+    return {
+      x: (wx - this.panX) * this.zoom + this.cvs.width  * 0.5,
+      y: (wy - this.panY) * this.zoom + this.cvs.height * 0.5,
+    };
+  }
+
+  // ── RESIZE ───────────────────────────────────────────────
+  resizeCvs() {
+    const wrap = document.getElementById('map-wrap');
+    this.cvs.width  = wrap.clientWidth;
+    this.cvs.height = wrap.clientHeight;
+    this.elevCvs.width = this.elevCvs.parentElement.clientWidth - 20;
+    this.renderElev();
+  }
+
+  // ── MAIN RENDER ──────────────────────────────────────────
+  render() {
+    const c = this.ctx;
+    const W = this.cvs.width, H = this.cvs.height;
+    const ti = Math.floor(this.traveled);
+
+    // ── Background ──
+    this.drawBg(c, W, H);
+
+    // ── Remaining route (dim) ──
+    if (ti < this.route.length - 1) {
+      c.beginPath();
+      const sp = this.toScreen(this.route[ti].x, this.route[ti].y);
+      c.moveTo(sp.x, sp.y);
+      for (let i = ti + 1; i < this.route.length; i++) {
+        const p = this.toScreen(this.route[i].x, this.route[i].y);
+        c.lineTo(p.x, p.y);
+      }
+      c.strokeStyle = 'rgba(255,255,255,0.10)';
+      c.lineWidth = Math.max(1.5, 2.5 * this.zoom);
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      c.stroke();
+    }
+
+    // ── Traveled route (pace-zone coloured) ──
+    for (let i = 1; i <= ti && i < this.route.length; i++) {
+      const a = this.toScreen(this.route[i-1].x, this.route[i-1].y);
+      const b = this.toScreen(this.route[i].x,   this.route[i].y);
+      c.beginPath();
+      c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+      c.strokeStyle = this.paceColor(this.simulatePace(i));
+      c.lineWidth   = Math.max(2.5, 4.5 * this.zoom);
+      c.lineCap = 'round';
+      c.stroke();
+    }
+
+    // ── Start marker ──
+    const s0 = this.toScreen(this.route[0].x, this.route[0].y);
+    this.drawCircleMarker(c, s0.x, s0.y, '#39FF7A', 'S');
+
+    // ── km markers ──
+    this.drawKmMarkers(c, ti);
+
+    // ── Lap flags ──
+    for (const lm of this.lapMarkers) {
+      const ls = this.toScreen(lm.x, lm.y);
+      this.drawFlag(c, ls.x, ls.y);
+    }
+
+    // ── Current position dot + heading ──
+    this.drawPosDot(c, ti);
+
+    // ── Vignette ──
+    this.drawVignette(c, W, H);
+  }
+
+  drawBg(c, W, H) {
+    const s = this.style;
+    // Base fill
+    c.fillStyle = s === 'dark' ? '#091409' : s === 'terrain' ? '#15110a' : '#060c18';
+    c.fillRect(0, 0, W, H);
+
+    if (s === 'dark') {
+      // Subtle green grid
+      c.strokeStyle = 'rgba(57,255,122,0.045)';
+      c.lineWidth = 1;
+      const gs = 32 * this.zoom;
+      const ox = ((-(this.panX - W/2/this.zoom) * this.zoom) % gs + gs) % gs;
+      const oy = ((-(this.panY - H/2/this.zoom) * this.zoom) % gs + gs) % gs;
+      for (let x = ox - gs; x < W + gs; x += gs) { c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke(); }
+      for (let y = oy - gs; y < H + gs; y += gs) { c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke(); }
+      this.drawRoads(c, 'rgba(255,255,255,0.055)', Math.max(1.5, 3*this.zoom));
+
+    } else if (s === 'terrain') {
+      // Topographic contours
+      const elevLevels = [
+        {cx:429,cy:305,rx:230,ry:175},
+        {cx:429,cy:305,rx:180,ry:136},
+        {cx:429,cy:305,rx:130,ry:98},
+        {cx:429,cy:305,rx:80,  ry:60},
+        {cx:429,cy:305,rx:40,  ry:30},
+      ];
+      const cols = ['rgba(160,120,60,0.14)','rgba(160,120,60,0.18)','rgba(160,120,60,0.22)','rgba(160,120,60,0.26)','rgba(160,120,60,0.3)'];
+      for (let i = 0; i < elevLevels.length; i++) {
+        const el = elevLevels[i];
+        const sc = this.toScreen(el.cx, el.cy);
+        c.beginPath();
+        c.ellipse(sc.x, sc.y, el.rx * this.zoom, el.ry * this.zoom, -0.15, 0, Math.PI*2);
+        c.strokeStyle = cols[i];
+        c.lineWidth = 1;
+        c.stroke();
+      }
+      // Elevation fill between contours
+      for (let i = elevLevels.length - 1; i >= 0; i--) {
+        const el = elevLevels[i];
+        const sc = this.toScreen(el.cx, el.cy);
+        c.beginPath();
+        c.ellipse(sc.x, sc.y, el.rx * this.zoom, el.ry * this.zoom, -0.15, 0, Math.PI*2);
+        c.fillStyle = `rgba(${30+i*8},${20+i*6},${5+i*2},0.18)`;
+        c.fill();
+      }
+      this.drawRoads(c, 'rgba(200,170,90,0.12)', Math.max(1.5, 3*this.zoom));
+
+    } else { // night
+      // City block grid
+      c.strokeStyle = 'rgba(50,100,200,0.08)';
+      c.lineWidth = Math.max(1, 4 * this.zoom);
+      const bs = 48 * this.zoom;
+      const bx = ((-(this.panX - W/2/this.zoom) * this.zoom) % bs + bs) % bs;
+      const by = ((-(this.panY - H/2/this.zoom) * this.zoom) % bs + bs) % bs;
+      for (let x = bx - bs; x < W + bs; x += bs) { c.beginPath(); c.moveTo(x,0); c.lineTo(x,H); c.stroke(); }
+      for (let y = by - bs; y < H + bs; y += bs) { c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke(); }
+      // Block fills
+      c.fillStyle = 'rgba(10,20,50,0.45)';
+      for (let x = bx - bs; x < W + bs; x += bs) {
+        for (let y = by - bs; y < H + bs; y += bs) {
+          c.fillRect(x + 2, y + 2, bs - 4, bs - 4);
+        }
+      }
+      this.drawRoads(c, 'rgba(80,140,220,0.18)', Math.max(1.5, 3.5*this.zoom));
+    }
+
+    // ── Park fill (polygon around the route) ──
+    const parkStyle = s === 'dark' ? 'rgba(15,35,15,0.6)' : s === 'terrain' ? 'rgba(15,25,8,0.5)' : 'rgba(5,20,10,0.5)';
+    c.beginPath();
+    for (let i = 0; i < this.route.length; i += 2) {
+      const p = this.toScreen(this.route[i].x, this.route[i].y);
+      if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y);
+    }
+    c.closePath();
+    c.fillStyle = parkStyle;
+    c.fill();
+  }
+
+  drawRoads(c, color, lw) {
+    const roads = [
+      [[180,90 ],[180,540]],[[620,70 ],[620,550]],
+      [[80, 195],[760,195]],[[75, 425],[765,425]],
+      [[290,90 ],[290,300]],[[510,310],[510,540]],
+      [[180,195],[290,195]],[[510,195],[620,195]],
+      [[290,195],[290,300]],
+    ];
+    c.strokeStyle = color;
+    c.lineWidth = lw;
+    c.lineCap = 'round';
+    for (const [a, b] of roads) {
+      const sa = this.toScreen(a[0], a[1]);
+      const sb = this.toScreen(b[0], b[1]);
+      c.beginPath(); c.moveTo(sa.x, sa.y); c.lineTo(sb.x, sb.y); c.stroke();
+    }
+  }
+
+  drawCircleMarker(c, x, y, color, label) {
+    c.beginPath(); c.arc(x, y, 8, 0, Math.PI*2);
+    c.fillStyle = color; c.fill();
+    c.strokeStyle = '#000'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#000';
+    c.font = 'bold 9px Inter, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(label, x, y);
+  }
+
+  drawFlag(c, x, y) {
+    c.fillStyle = '#CCFF00';
+    c.fillRect(x, y - 14, 10, 7);
+    c.strokeStyle = '#CCFF00'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 14); c.stroke();
+  }
+
+  drawKmMarkers(c, ti) {
+    let lastKm = 0;
+    for (let i = 1; i <= ti && i < this.route.length; i++) {
+      const km = Math.floor(this.route[i].cumKm);
+      if (km > lastKm && km < 9) {
+        lastKm = km;
+        const sc = this.toScreen(this.route[i].x, this.route[i].y);
+        c.beginPath(); c.arc(sc.x, sc.y, 7, 0, Math.PI*2);
+        c.fillStyle = 'rgba(12,12,12,0.9)'; c.fill();
+        c.strokeStyle = '#CCFF00'; c.lineWidth = 1.5; c.stroke();
+        c.fillStyle = '#CCFF00';
+        c.font = 'bold 8px Inter, sans-serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(km, sc.x, sc.y);
+      }
+    }
+  }
+
+  drawPosDot(c, ti) {
+    if (ti >= this.route.length) return;
+    const pt  = this.route[ti];
+    const sc  = this.toScreen(pt.x, pt.y);
+    const t   = Date.now();
+
+    // Accuracy pulse
+    const pulse = 0.5 + 0.4 * Math.sin(t * 0.004);
+    c.beginPath(); c.arc(sc.x, sc.y, 22, 0, Math.PI*2);
+    c.fillStyle = `rgba(57,255,122,${pulse * 0.13})`; c.fill();
+
+    // Heading arrow
+    if (ti > 3) {
+      const prev = this.toScreen(this.route[Math.max(0, ti - 4)].x, this.route[Math.max(0, ti - 4)].y);
+      const angle = Math.atan2(sc.y - prev.y, sc.x - prev.x);
+      c.save();
+      c.translate(sc.x, sc.y);
+      c.rotate(angle);
+      c.beginPath();
+      c.moveTo(16, 0); c.lineTo(7, -5); c.lineTo(7, 5);
+      c.closePath();
+      c.fillStyle = 'rgba(57,255,122,0.75)'; c.fill();
+      c.restore();
+    }
+
+    // Outer ring
+    c.beginPath(); c.arc(sc.x, sc.y, 9, 0, Math.PI*2);
+    c.strokeStyle = 'rgba(57,255,122,0.5)'; c.lineWidth = 3; c.stroke();
+
+    // Main dot
+    c.beginPath(); c.arc(sc.x, sc.y, 6.5, 0, Math.PI*2);
+    c.fillStyle = '#39FF7A'; c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+
+    // White centre
+    c.beginPath(); c.arc(sc.x, sc.y, 2.5, 0, Math.PI*2);
+    c.fillStyle = '#fff'; c.fill();
+  }
+
+  drawVignette(c, W, H) {
+    const g = c.createRadialGradient(W/2, H/2, Math.min(W,H)*0.3, W/2, H/2, Math.max(W,H)*0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.45)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+
+  // ── ELEVATION PROFILE ────────────────────────────────────
+  renderElev() {
+    const c = this.elevCtx;
+    const W = this.elevCvs.width, H = this.elevCvs.height || 52;
+    c.clearRect(0, 0, W, H);
+
+    const elevs = this.route.map(p => p.e);
+    const minE = Math.min(...elevs), maxE = Math.max(...elevs);
+    const span = (maxE - minE) || 1;
+    const n    = this.route.length;
+
+    const ex = i => (i / (n - 1)) * W;
+    const ey = e => H - 4 - ((e - minE) / span) * (H - 12);
+
+    // Gradient fill
+    const grd = c.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, 'rgba(204,255,0,0.35)');
+    grd.addColorStop(1, 'rgba(204,255,0,0.02)');
+    c.beginPath();
+    c.moveTo(0, H);
+    for (let i = 0; i < n; i++) c.lineTo(ex(i), ey(this.route[i].e));
+    c.lineTo(W, H); c.closePath();
+    c.fillStyle = grd; c.fill();
+
+    // Line
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      if (i === 0) c.moveTo(ex(i), ey(this.route[i].e));
+      else c.lineTo(ex(i), ey(this.route[i].e));
+    }
+    c.strokeStyle = 'rgba(204,255,0,0.7)'; c.lineWidth = 1.5; c.stroke();
+
+    // Progress fill (already traveled)
+    const ti = Math.floor(this.traveled);
+    if (ti > 0) {
+      c.beginPath();
+      c.moveTo(0, H);
+      for (let i = 0; i <= ti && i < n; i++) c.lineTo(ex(i), ey(this.route[i].e));
+      c.lineTo(ex(Math.min(ti, n-1)), H);
+      c.closePath();
+      c.fillStyle = 'rgba(57,255,122,0.22)'; c.fill();
+    }
+
+    // Current position marker
+    if (ti < n) {
+      const x = ex(ti), y = ey(this.route[ti].e);
+      c.beginPath(); c.arc(x, y, 4, 0, Math.PI*2);
+      c.fillStyle = '#CCFF00'; c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+    }
+
+    // Min/max labels
+    c.fillStyle = '#666'; c.font = '9px monospace';
+    c.textAlign = 'left';
+    c.fillText(maxE + 'm', 2, 10);
+    c.fillText(minE + 'm', 2, H - 2);
+  }
+
+  // ── ANIMATION LOOP ────────────────────────────────────────
+  loop(ts) {
+    const delta = this.lastTS ? Math.min((ts - this.lastTS) / 1000, 0.1) : 0;
+    this.lastTS = ts;
+
+    if (this.running && delta > 0) {
+      this.elapsed += delta;
+      // advance 9 pts/sec (≈ full 290-pt loop in 32 s for visual clarity)
+      const spd = this.sport === 'cycle' ? 27 : 9;
+      this.traveled = Math.min(this.traveled + spd * delta, this.route.length - 1.01);
+      if (this.traveled >= this.route.length - 1.5) this.traveled = 0; // loop
+
+      this.checkKmSplits();
+      this.updateMetrics();
+      this.renderElev();
+    }
+
+    // Smooth pan lock
+    if (this.locked) {
+      const ti = Math.floor(this.traveled);
+      if (ti < this.route.length) {
+        this.panX += (this.route[ti].x - this.panX) * 0.07;
+        this.panY += (this.route[ti].y - this.panY) * 0.07;
+      }
+    }
+
+    this.render();
+    this.raf = requestAnimationFrame(ts => this.loop(ts));
+  }
+
+  checkKmSplits() {
+    const ti   = Math.floor(this.traveled);
+    const km   = Math.floor(this.route[ti].cumKm);
+    const last = this.splits.length;
+    if (km > last && km < 20) {
+      const pace = this.simulatePace(ti);
+      const pm = Math.floor(pace / 60), ps = Math.floor(pace % 60);
+      const hr  = Math.round(148 + 15 * Math.sin(this.elapsed * 0.05));
+      const elev = this.route[ti].e - (this.route[Math.max(0,ti-this.kmToIdx(1))].e || 0);
+      this.splits.push({ km, pace:`${pm}:${ps<10?'0'+ps:ps}`, hr, elev: Math.round(elev) });
+      this.renderSplits();
+    }
+  }
+
+  renderSplits() {
+    const body = document.getElementById('splits-body');
+    if (!body) return;
+    body.innerHTML = this.splits.map(s => {
+      const elevStr  = (s.elev >= 0 ? '+' : '') + s.elev + 'm';
+      const elevCls  = s.elev >= 0 ? 'up' : 'down';
+      return `<div class="split-row">
+        <span class="km-num">${s.km}</span>
+        <span class="s-pace">${s.pace}</span>
+        <span class="s-hr">${s.hr}</span>
+        <span class="s-elev ${elevCls}">${elevStr}</span>
+      </div>`;
+    }).join('');
+    body.scrollTop = body.scrollHeight;
+  }
+
+  updateMetrics() {
+    const ti   = Math.floor(this.traveled);
+    const pace = this.simulatePace(ti);
+    const dist = ti < this.route.length ? this.route[ti].cumKm : 0;
+    const hr   = Math.round(148 + 15 * Math.sin(this.elapsed * 0.05) + 5 * Math.cos(this.elapsed * 0.13));
+    const m    = Math.floor(this.elapsed / 60);
+    const s    = Math.floor(this.elapsed % 60);
+    const pm   = Math.floor(pace / 60), ps = Math.floor(pace % 60);
+    const paceStr = `${pm}:${ps < 10 ? '0' + ps : ps}`;
+    const kcal    = Math.round((this.sport === 'cycle' ? 7.5 : 8.3) * 75 * (this.elapsed / 3600));
+    const cadence = this.sport === 'cycle'
+      ? Math.round(90 + 4 * Math.sin(this.elapsed * 0.2))
+      : Math.round(174 + 5 * Math.sin(this.elapsed * 0.3));
+
+    // Running avg pace
+    this.totalPaceSum += pace; this.totalPaceCount++;
+    const avgPace = this.totalPaceSum / this.totalPaceCount;
+    const apm = Math.floor(avgPace/60), aps = Math.floor(avgPace%60);
+    const avgStr = `${apm}:${aps<10?'0'+aps:aps}`;
+
+    const $ = id => document.getElementById(id);
+    const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+
+    if (this.sport === 'cycle') {
+      const spd = (3600 / pace).toFixed(1);
+      set('mf-pace',    spd);
+      set('mlb-val',    spd);
+    } else {
+      set('mf-pace',    paceStr);
+      set('mlb-val',    paceStr);
+    }
+
+    set('mf-dist',    dist.toFixed(2));
+    set('mf-time',    `${m<10?'0'+m:m}:${s<10?'0'+s:s}`);
+    set('mf-hr',      hr);
+    set('mf-cad',     cadence + (this.sport === 'cycle' ? ' rpm' : ' spm'));
+    set('mf-kcal',    kcal);
+    set('mf-elev',    '+' + this.elevGain + 'm');
+    set('mf-avg',     'Avg ' + (this.sport === 'cycle' ? (3600/avgPace).toFixed(1) + ' km/h' : avgStr));
+  }
+
+  // ── CONTROLS ─────────────────────────────────────────────
+  toggleLock() {
+    this.locked = !this.locked;
+    document.getElementById('btn-lock').classList.toggle('locked', this.locked);
+  }
+
+  zoomBy(factor) {
+    this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * factor));
+  }
+
+  setStyle(s) {
+    this.style = s;
+    document.querySelectorAll('.style-chip').forEach(b => b.classList.remove('active'));
+    const chip = document.getElementById('mc-' + s);
+    if (chip) chip.classList.add('active');
+  }
+
+  setSport(mode) {
+    this.sport = mode;
+    const $ = id => document.getElementById(id);
+    if (mode === 'cycle') {
+      const el = $('mf-pace-lbl'); if (el) el.textContent = 'Speed (km/h)';
+      const lb = $('mlb-lbl');     if (lb) lb.textContent = 'km / h';
+      const cl = $('mf-cad-lbl'); if (cl) cl.textContent = 'Cadence (rpm)';
+      // cycle zone legend: speed-based
+      const zl = $('zone-legend');
+      if (zl) zl.innerHTML = `
+        <div class="zone-row"><div class="zone-dot" style="background:#FF3B30"></div><span class="zone-lbl">Sprint 30+</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#FF5E1A"></div><span class="zone-lbl">Hard 24–30</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#CCFF00"></div><span class="zone-lbl">Tempo 18–24</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#39FF7A"></div><span class="zone-lbl">Easy 12–18</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#00BFFF"></div><span class="zone-lbl">Recovery &lt;12</span></div>`;
+    } else {
+      const el = $('mf-pace-lbl'); if (el) el.textContent = 'Pace (min/km)';
+      const lb = $('mlb-lbl');     if (lb) lb.textContent = 'min / km';
+      const cl = $('mf-cad-lbl'); if (cl) cl.textContent = 'Cadence (spm)';
+      const zl = $('zone-legend');
+      if (zl) zl.innerHTML = `
+        <div class="zone-row"><div class="zone-dot" style="background:#FF3B30"></div><span class="zone-lbl">Sprint &lt;4:00</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#FF5E1A"></div><span class="zone-lbl">Hard 4–5:00</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#CCFF00"></div><span class="zone-lbl">Tempo 5–6:00</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#39FF7A"></div><span class="zone-lbl">Easy 6–7:00</span></div>
+        <div class="zone-row"><div class="zone-dot" style="background:#00BFFF"></div><span class="zone-lbl">Recovery 7+</span></div>`;
+    }
+  }
+
+  logLap() {
+    const ti = Math.floor(this.traveled);
+    if (ti < this.route.length) this.lapMarkers.push({ x:this.route[ti].x, y:this.route[ti].y });
+    showToast('Lap ' + (++this.lapCount) + ' flagged!');
+  }
+
+  // ── EVENTS ───────────────────────────────────────────────
+  bindEvents() {
+    const cvs = this.cvs;
+
+    // Mouse drag → pan
+    cvs.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      this.drag = { on:true, sx:e.clientX, sy:e.clientY, px:this.panX, py:this.panY };
+      this.locked = false;
+      document.getElementById('btn-lock').classList.remove('locked');
+    });
+    cvs.addEventListener('mousemove', e => {
+      if (!this.drag.on) return;
+      this.panX = this.drag.px - (e.clientX - this.drag.sx) / this.zoom;
+      this.panY = this.drag.py - (e.clientY - this.drag.sy) / this.zoom;
+    });
+    cvs.addEventListener('mouseup',    () => this.drag.on = false);
+    cvs.addEventListener('mouseleave', () => this.drag.on = false);
+
+    // Scroll → zoom
+    cvs.addEventListener('wheel', e => {
+      e.preventDefault();
+      this.zoomBy(e.deltaY < 0 ? 1.1 : 0.91);
+    }, { passive: false });
+
+    // Touch drag + pinch zoom
+    let lastDist = null;
+    cvs.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        this.drag = { on:true, sx:t.clientX, sy:t.clientY, px:this.panX, py:this.panY };
+        this.locked = false;
+        document.getElementById('btn-lock').classList.remove('locked');
+      }
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastDist = Math.sqrt(dx*dx + dy*dy);
+      }
+    }, { passive:true });
+    cvs.addEventListener('touchmove', e => {
+      if (e.touches.length === 1 && this.drag.on) {
+        const t = e.touches[0];
+        this.panX = this.drag.px - (t.clientX - this.drag.sx) / this.zoom;
+        this.panY = this.drag.py - (t.clientY - this.drag.sy) / this.zoom;
+      }
+      if (e.touches.length === 2 && lastDist) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d  = Math.sqrt(dx*dx + dy*dy);
+        this.zoomBy(d / lastDist);
+        lastDist = d;
+      }
+    }, { passive:true });
+    cvs.addEventListener('touchend', () => { this.drag.on = false; lastDist = null; });
+
+    // Resize
+    window.addEventListener('resize', () => {
+      setTimeout(() => { this.resizeCvs(); }, 100);
+    });
+  }
+}
+
+// ── INIT map engine when outdoor tab first becomes visible ────
+function ensureMapEngine() {
+  if (!mapEng) {
+    mapEng = new VelosMapEngine();
+    lucide.createIcons(); // re-apply icons for new DOM
+  }
+}
+// Hook into tab switching
+const _origSwitchTab = switchTab;
+window.switchTab = function(t) {
+  _origSwitchTab(t);
+  if (t === 'run') ensureMapEngine();
+};
+// Also init when navigating to activity hub
+const _origNav = navigate;
+window.navigate = function(id, btn, source) {
+  _origNav(id, btn, source);
+  if (id === 'activity') ensureMapEngine();
+};
+// Auto-init if outdoor tab starts active
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('tab-run').classList.contains('active')) ensureMapEngine();
+});
+
+// ── REST TIMER ────────────────────────────────────────────────
+let restSec = 90, restTimer2;
+function startRestTimer() {
+  restTimer2 = setInterval(() => {
+    restSec--;
+    if (restSec <= 0) { restSec = 0; clearInterval(restTimer2); showToast('Rest over — hit it!'); }
+    const m = Math.floor(restSec / 60), s = restSec % 60;
+    document.getElementById('rest-time').textContent = m + ':' + (s < 10 ? '0' + s : s);
+    document.getElementById('rest-arc').style.strokeDashoffset = 163.4 * (1 - restSec / 90);
+  }, 1000);
+}
+startRestTimer();
+function skipRest() { restSec = 0; clearInterval(restTimer2); showToast('Rest skipped!'); }
+
+// ── POOL ───────────────────────────────────────────────────────
+let lapCount = 7, swimSec = 760;
+function logLap() {
+  lapCount++; swimSec += 110;
+  document.getElementById('lap-count').textContent = lapCount;
+  const m = Math.floor(swimSec / 60), s = swimSec % 60;
+  document.getElementById('swim-time').textContent = m + ':' + (s < 10 ? '0' + s : s);
+  document.getElementById('swim-kcal').textContent = Math.round(5.8 * 75 * (swimSec / 3600));
+  showToast('Lap ' + lapCount + ' logged!');
+}
+function setStroke(s) {
+  document.querySelectorAll('.stroke-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('stroke-' + s).classList.add('active');
+  showToast(s.charAt(0).toUpperCase() + s.slice(1) + ' selected');
+}
+
+// ── GYM ───────────────────────────────────────────────────────
+let currentEx = '';
+function openSetInput(ex) {
+  currentEx = ex;
+  document.getElementById('sheet-title').textContent = 'Log Set — ' + ex;
+  document.getElementById('set-overlay').classList.add('open');
+}
+function closeSheet(e) {
+  if (e.target === document.getElementById('set-overlay')) document.getElementById('set-overlay').classList.remove('open');
+}
+function confirmSet() {
+  const w = document.getElementById('inp-weight').value;
+  const r = document.getElementById('inp-reps').value;
+  document.getElementById('set-overlay').classList.remove('open');
+  showToast(currentEx + ': ' + w + 'kg × ' + r + ' reps logged!');
+}
+
+// ── PERIOD TOGGLE ─────────────────────────────────────────────
+function setPeriod(btn, p) {
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  updateChart(p);
+}
+
+// ── CHARTS ────────────────────────────────────────────────────
+const chartData = {
+  week:  { labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], run:[6.2,0,8.5,0,5.1,12.0,11.0], gym:[0,55,0,60,0,0,0] },
+  month: { labels:['W1','W2','W3','W4'], run:[22,18,28,34], gym:[2,3,2,3] },
+  year:  { labels:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], run:[80,95,110,88,130,120,145,138,122,105,90,70], gym:[10,12,14,11,13,14,16,15,13,12,11,9] }
+};
+const chartDefaults = {
+  responsive: true, maintainAspectRatio: true,
+  plugins: { legend: { labels: { color: '#888', font: { size: 11 } } } },
+  scales: {
+    x: { grid: { color: '#2a2a2d' }, ticks: { color: '#888', font: { size: 11 } } },
+    y: { grid: { color: '#2a2a2d' }, ticks: { color: '#888', font: { size: 11 } }, beginAtZero: true }
+  }
+};
+let volChart, homeChart, chartsInited = false;
+
+function initCharts() {
+  if (chartsInited) return;
+  chartsInited = true;
+  const ctx = document.getElementById('vol-chart').getContext('2d');
+  volChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: chartData.week.labels,
+      datasets: [
+        { label: 'Run (km)',      data: chartData.week.run, backgroundColor: 'rgba(57,255,122,.7)', borderRadius: 6, borderSkipped: false },
+        { label: 'Gym (min/10)', data: chartData.week.gym.map(v => v / 10), backgroundColor: 'rgba(255,94,26,.5)', borderRadius: 6, borderSkipped: false }
+      ]
+    },
+    options: chartDefaults
+  });
+  buildHeatmap();
+}
+
+// Home mini-chart (always init on load)
+window.addEventListener('DOMContentLoaded', () => {
+  const hCtx = document.getElementById('home-chart');
+  if (hCtx) {
+    homeChart = new Chart(hCtx.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+        datasets: [{
+          label: 'km', data: [6.2, 0, 8.5, 0, 5.1, 12.0, 11.0],
+          borderColor: 'var(--lime)', backgroundColor: 'rgba(204,255,0,.08)',
+          borderWidth: 2, pointBackgroundColor: 'var(--lime)', fill: true, tension: 0.4
+        }]
+      },
+      options: { ...chartDefaults, plugins: { legend: { display: false } } }
+    });
+  }
+});
+
+function updateChart(p) {
+  if (!volChart) return;
+  const d = chartData[p];
+  volChart.data.labels = d.labels;
+  volChart.data.datasets[0].data = d.run;
+  volChart.data.datasets[1].data = d.gym.map ? d.gym.map(v => v / 10) : d.gym;
+  volChart.update();
+}
+
+function buildHeatmap() {
+  const hm = document.getElementById('heatmap');
+  hm.innerHTML = '';
+  const levels = [0,0,1,2,0,3,0,4,1,2,0,0,3,4,2,1,0,4,3,0,2,1,0,3,4,2,0,1,3,0,2,4,0,1,0,3,2,4,0,1,2,3,0,4,1,2,0,3,1,0,4,2,1,0,3];
+  for (let i = 0; i < 56; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'hm-cell' + (levels[i] > 0 ? ' l' + levels[i] : '');
+    hm.appendChild(cell);
+  }
+}
+
+// ── GREETING ──────────────────────────────────────────────────
+const h = new Date().getHours();
+document.getElementById('greeting').textContent = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+
+// ── TIPS ───────────────────────────────────────────────────────
+const tips = [
+  "Your VO2max trend is up 4% this month. Push long-run pace 5–10s/km faster to keep adapting.",
+  "Recovery looks good. Today is optimal for a high-intensity interval session.",
+  "Hydration check: you've logged under 2L the past 3 days. Aim for 3L on training days.",
+  "Your bench press volume has plateaued for 2 weeks. Try a deload this week.",
+  "Sleep data suggests fatigue. Consider a 45-min zone-2 run instead of HIIT today."
+];
+document.getElementById('tip-text').textContent = tips[Math.floor(Math.random() * tips.length)];
+
+// ── TOAST ─────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── ICONS ─────────────────────────────────────────────────────
+lucide.createIcons();
+
+// ── PWA: generate PNG icons from canvas then register SW ──────
+(function generateIconsAndRegisterSW() {
+  function drawVelosIcon(size) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    const r = size * 0.22;
+
+    // Background rounded rect
+    ctx.beginPath();
+    ctx.moveTo(r, 0); ctx.lineTo(size - r, 0);
+    ctx.quadraticCurveTo(size, 0, size, r);
+    ctx.lineTo(size, size - r);
+    ctx.quadraticCurveTo(size, size, size - r, size);
+    ctx.lineTo(r, size); ctx.quadraticCurveTo(0, size, 0, size - r);
+    ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#121212';
+    ctx.fill();
+
+    // Subtle gradient overlay
+    const grd = ctx.createLinearGradient(0, 0, size, size);
+    grd.addColorStop(0, 'rgba(204,255,0,0.12)');
+    grd.addColorStop(1, 'rgba(57,255,122,0.06)');
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // V letterform
+    const pad = size * 0.19;
+    const top = size * 0.25;
+    const bot = size * 0.78;
+    const mid = size * 0.5;
+    const thick = size * 0.13;
+
+    ctx.beginPath();
+    ctx.moveTo(pad, top);
+    ctx.lineTo(pad + thick, top);
+    ctx.lineTo(mid, bot - thick * 0.6);
+    ctx.lineTo(size - pad - thick, top);
+    ctx.lineTo(size - pad, top);
+    ctx.lineTo(mid, bot);
+    ctx.closePath();
+    ctx.fillStyle = '#CCFF00';
+    ctx.fill();
+
+    // Glow bar
+    const barY = size * 0.84, barH = size * 0.025;
+    const barX = size * 0.33, barW = size * 0.34;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, barH / 2);
+    ctx.fillStyle = 'rgba(204,255,0,0.45)';
+    ctx.fill();
+
+    return c.toDataURL('image/png');
+  }
+
+  // Generate both sizes and cache as object URLs / update manifest dynamically
+  const icon192 = drawVelosIcon(192);
+  const icon512 = drawVelosIcon(512);
+
+  // Patch apple-touch-icon href with the generated PNG
+  const atIcon = document.querySelector('link[rel="apple-touch-icon"]');
+  if (atIcon) atIcon.href = icon192;
+
+  // Store icons in sessionStorage so SW can't cache (canvas-generated on client)
+  // We inject them into the manifest via a Blob URL
+  const manifestLink = document.querySelector('link[rel="manifest"]');
+  if (manifestLink) {
+    fetch('manifest.json').then(r => r.json()).then(mf => {
+      mf.icons = mf.icons.filter(i => i.type === 'image/svg+xml');
+      mf.icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' });
+      mf.icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' });
+      const blob = new Blob([JSON.stringify(mf)], { type: 'application/json' });
+      manifestLink.href = URL.createObjectURL(blob);
+    }).catch(() => {});
+  }
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' })
+        .then(reg => {
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                showToast('App updated — refresh to apply');
+              }
+            });
+          });
+        })
+        .catch(err => console.warn('SW registration failed:', err));
+    });
+
+    // Install prompt banner
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      showInstallBanner(deferredPrompt);
+    });
+    window.addEventListener('appinstalled', () => {
+      hideInstallBanner();
+      showToast('Velos installed!');
+    });
+  }
+})();
+
+// ── INSTALL BANNER ─────────────────────────────────────────────
+function showInstallBanner(prompt) {
+  if (document.getElementById('install-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'install-banner';
+  banner.style.cssText = `
+    position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+    background:#1c1c1e; border:1px solid rgba(204,255,0,.35); border-radius:14px;
+    padding:12px 16px; display:flex; align-items:center; gap:12px;
+    z-index:300; box-shadow:0 8px 32px rgba(0,0,0,.6); max-width:360px; width:calc(100% - 32px);
+    font-family:var(--font-head); animation: slideUp .3s ease;
+  `;
+  banner.innerHTML = `
+    <div style="font-size:28px;flex-shrink:0">⚡</div>
+    <div style="flex:1">
+      <div style="font-size:13px;font-weight:800;color:#F0F0F0">Install Velos</div>
+      <div style="font-size:11px;color:#888;margin-top:2px">Add to home screen for offline access</div>
+    </div>
+    <button onclick="triggerInstall()" style="background:#CCFF00;color:#000;border:none;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;letter-spacing:.04em">INSTALL</button>
+    <button onclick="hideInstallBanner()" style="background:none;border:none;color:#888;font-size:18px;cursor:pointer;padding:0 4px;line-height:1">×</button>
+  `;
+  document.body.appendChild(banner);
+}
+function hideInstallBanner() {
+  const b = document.getElementById('install-banner');
+  if (b) b.remove();
+}
+let _deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => { _deferredPrompt = e; });
+function triggerInstall() {
+  if (_deferredPrompt) {
+    _deferredPrompt.prompt();
+    _deferredPrompt.userChoice.then(() => { _deferredPrompt = null; hideInstallBanner(); });
+  }
+}
+</script>
+</body>
+</html>
